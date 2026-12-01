@@ -63,7 +63,15 @@
     border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
     background: color-mix(in srgb, var(--ink) 80%, black);
   }
-  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .stage { display: flex; flex-direction: column; }
+  canvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; touch-action: none; }
+  .ytbox { width: 100%; aspect-ratio: 16 / 9; max-height: 38%; flex: none; background: #000; pointer-events: none; }
+  .ytbox iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .field { font: inherit; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .field:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; filter: none; }
+  .status a { color: var(--accent); }
   .overlay {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     background: color-mix(in srgb, var(--ink) 82%, transparent);
@@ -117,6 +125,7 @@
 </div>
 
 <div class="stage" id="stage">
+  <div class="ytbox" id="ytbox" hidden></div>
   <canvas id="cv"></canvas>
 
   <div class="overlay" id="menu">
@@ -137,8 +146,24 @@
       <button class="btn" id="play-demo">기본 곡으로 시작</button>
       <input class="fileinput" type="file" id="song-file" accept="audio/*">
       <label class="btn ghost" for="song-file">내 노래 불러오기</label>
+      <button class="btn ghost" id="yt-open">유튜브 모드</button>
       <div class="status" id="status" role="status"></div>
       <p class="small">불러온 노래는 이 브라우저 안에서만 분석해서 노트를 만들어요. 파일은 어디에도 올라가지 않아요. 게임 중에는 위의 나가기 버튼이나 Esc로 메뉴로 돌아올 수 있어요.</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="ytmenu" hidden>
+    <div class="card">
+      <h1 style="font-size:34px">유튜브 모드</h1>
+      <p>처음 한 번은 노래를 들으며 박자에 맞춰 A S K L을 눌러 노트를 직접 기록해요. 그다음 기록한 노트로 플레이해요.</p>
+      <input class="field" id="yt-url" type="url" placeholder="유튜브 링크를 붙여 넣으세요" autocomplete="off">
+      <div class="row2">
+        <button class="btn" id="yt-rec">노트 기록하기</button>
+        <button class="btn" id="yt-play" disabled>플레이</button>
+      </div>
+      <div class="status" id="yt-status" role="status"></div>
+      <button class="btn ghost" id="yt-back">처음 메뉴로</button>
+      <p class="small">기록한 노트는 이 브라우저에 저장돼요. 공식 뮤직비디오 중에는 다른 사이트에서 재생을 막아 둔 영상이 있어요. 그럴 땐 가사 영상이나 다른 업로드 영상을 골라 보세요.</p>
     </div>
   </div>
 
@@ -183,6 +208,24 @@
       master = actx.createGain(); master.gain.value = 0.8; master.connect(actx.destination);
     }
     if (actx.state !== 'running') actx.resume().catch(() => {});
+    unlockPhoneAudio();
+  }
+  // 아이폰은 무음 모드에서 게임 소리를 막아요. 소리 없는 오디오를 함께 틀어 두면 음악처럼 취급되어 소리가 나요.
+  let silentEl = null;
+  function unlockPhoneAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (!silentEl) {
+      const n = 4000, buf = new Uint8Array(44 + n), v = new DataView(buf.buffer);
+      const str = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+      v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+      buf.fill(128, 44);
+      let bin = ''; for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+      silentEl = new Audio('data:audio/wav;base64,' + btoa(bin));
+      silentEl.loop = true; silentEl.setAttribute('playsinline', '');
+    }
+    silentEl.play().catch(() => {});
   }
   function noise() {
     if (!noiseBuf) {
@@ -332,12 +375,14 @@
   function show(id) {
     $('#menu').hidden = id !== 'menu';
     $('#result').hidden = id !== 'result';
+    $('#ytmenu').hidden = id !== 'ytmenu';
     $('#quit').hidden = id !== null;
   }
   function stopRun() {
     running = false;
     if (curSrc) { try { curSrc.stop(); } catch (e) {} curSrc = null; }
     if (runGain) { runGain.disconnect(); runGain = null; }
+    if (ytPlayer && ytPlayer.pauseVideo) { try { ytPlayer.pauseVideo(); } catch (e) {} }
   }
   function startRun(run) {
     ensureAudio(); stopRun();
@@ -346,6 +391,8 @@
     latency = actx.outputLatency || actx.baseLatency || 0;
     startAt = actx.currentTime + 2.0;
     approach = { easy: 1.5, normal: 1.25, hard: 1.0 }[run.diff];
+    clock = run.clock || (() => actx.currentTime - startAt - latency);
+    ytEnded = false;
     notes = run.play(runGain, startAt).map((n) => ({ t: n.t, lane: n.lane, done: false })).sort((x, y) => x.t - y.t);
     duration = run.duration; songName = run.name;
     stats = { score: 0, combo: 0, max: 0, perfect: 0, good: 0, miss: 0, total: notes.length };
@@ -353,8 +400,9 @@
     updateHud(); show(null); running = true;
     requestAnimationFrame(loop);
   }
-  const songTime = () => actx.currentTime - startAt - latency;
-  const audioBlocked = () => actx && actx.state !== 'running';
+  let clock = () => 0;
+  const songTime = () => clock();
+  const audioBlocked = () => actx && actx.state !== 'running' && !(lastRun && lastRun.yt);
 
   function judge(kind) {
     if (kind === 'miss') { stats.miss++; stats.combo = 0; }
@@ -372,6 +420,11 @@
   }
   function press(lane) {
     flashAt[lane] = performance.now();
+    if (recording) {
+      const t = ytClock();
+      if (t > 0) { rec.push({ t: Math.round(t * 1000) / 1000, lane }); bursts.push({ lane, at: performance.now() }); }
+      return;
+    }
     if (!running) return;
     const t = songTime();
     let best = null, bd = Infinity;
@@ -418,7 +471,7 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!running) draw(-99);
   }
-  new ResizeObserver(resize).observe($('#stage'));
+  new ResizeObserver(resize).observe(cv);
 
   function rr(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill(); }
 
@@ -446,6 +499,17 @@
         g.fillStyle = LANE_COLORS[n.lane];
         rr(n.lane * lw + lw * 0.1, y - 8, lw * 0.8, 16, 6);
       }
+    }
+    if (recording) {
+      for (let k = rec.length - 1; k >= 0; k--) {
+        const n = rec[k], y = hitY - ((t - n.t) / approach) * hitY;
+        if (y < -20) break;
+        g.fillStyle = LANE_COLORS[n.lane]; rr(n.lane * lw + lw * 0.1, y - 8, lw * 0.8, 16, 6);
+      }
+      g.fillStyle = C.text; g.font = '400 26px "Black Han Sans", sans-serif'; g.textAlign = 'center';
+      g.fillText('● 기록 중 · ' + rec.length + '개', W / 2, 34);
+      g.font = '500 13px "Noto Sans KR", sans-serif'; g.fillStyle = C.muted;
+      g.fillText('끝내려면 나가기를 누르세요. 기록한 만큼 저장돼요', W / 2, 60);
     }
     // 터지는 효과
     bursts = bursts.filter((b) => nowMs - b.at < 300);
@@ -499,7 +563,7 @@
       if (!n.done && t - n.t > GOOD) { n.done = true; judge('miss'); }
     }
     draw(t);
-    if (t > duration + 0.8) { finish(); return; }
+    if ((duration > 0 && t > duration + 0.8) || ytEnded) { finish(); return; }
     requestAnimationFrame(loop);
   }
 
@@ -508,11 +572,11 @@
     if (actx) ensureAudio();
     const i = CODES.indexOf(e.code);
     if (i >= 0 && !e.metaKey && !e.ctrlKey) {
-      if (running) e.preventDefault();
+      if (running || recording) e.preventDefault();
       if (!e.repeat) { held[i] = true; press(i); }
       return;
     }
-    if (e.key === 'Escape' && running) { stopRun(); show('menu'); draw(-99); }
+    if (e.key === 'Escape') { if (recording) endRecording(); else if (running) leaveRun(); }
   });
   window.addEventListener('keyup', (e) => { const i = CODES.indexOf(e.code); if (i >= 0) held[i] = false; });
   cv.addEventListener('pointerdown', (e) => {
@@ -552,8 +616,136 @@
     } finally { fileInput.value = ''; }
   });
   $('#retry').addEventListener('click', () => { if (lastRun) startRun(lastRun); });
-  $('#quit').addEventListener('click', (e) => { e.currentTarget.blur(); stopRun(); show('menu'); draw(-99); });
-  $('#to-menu').addEventListener('click', () => { stopRun(); show('menu'); draw(-99); });
+  function leaveRun() { stopRun(); show(lastRun && lastRun.yt ? 'ytmenu' : 'menu'); draw(-99); }
+  $('#quit').addEventListener('click', (e) => { e.currentTarget.blur(); if (recording) endRecording(); else leaveRun(); });
+  $('#to-menu').addEventListener('click', leaveRun);
+
+  // ---------- 유튜브 모드 ----------
+  // 유튜브 공식 플레이어를 넣어 재생해요. 소리를 분석할 수는 없어서, 처음 한 번은 직접 눌러서 노트를 기록해요.
+  const PAGES_URL = 'https://jihye21035-cloud.github.io/rhythm_game/';
+  let ytApi = null, ytPlayer = null, ytId = '', ytEnded = false, ytLast = 0, ytPerf = 0;
+  let recording = false, rec = [];
+  const ytStatus = $('#yt-status');
+  const chartKey = (id) => 'ytchart:' + id;
+  function loadChart(id) { try { return JSON.parse(localStorage.getItem(chartKey(id)) || 'null'); } catch (e) { return null; } }
+  function parseId(u) {
+    u = (u || '').trim();
+    if (/^[\w-]{11}$/.test(u)) return u;
+    const m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);
+    return m ? m[1] : '';
+  }
+  function refreshYtButtons() {
+    const id = parseId($('#yt-url').value), ch = id && loadChart(id);
+    $('#yt-play').disabled = !(ch && ch.length);
+    if (ch && ch.length && !recording) ytStatus.textContent = '이 영상은 기록한 노트가 ' + ch.length + '개 있어요.';
+    else if (!recording) ytStatus.textContent = '';
+  }
+  function loadYT() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (ytApi) return ytApi;
+    ytApi = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => rej(new Error('blocked'));
+      window.onYouTubeIframeAPIReady = () => res();
+      document.head.appendChild(s);
+      setTimeout(() => rej(new Error('blocked')), 8000);
+    });
+    ytApi.catch(() => { ytApi = null; });
+    return ytApi;
+  }
+  const YT_ERR = { 2: '링크가 올바르지 않아요.', 5: '이 영상은 재생할 수 없어요.', 100: '영상을 찾을 수 없어요. 삭제되었거나 비공개일 수 있어요.',
+    101: '이 영상은 다른 사이트에서 재생할 수 없게 막혀 있어요. 다른 영상을 골라 보세요.', 150: '이 영상은 다른 사이트에서 재생할 수 없게 막혀 있어요. 다른 영상을 골라 보세요.' };
+  function ytFail(msg) {
+    recording = false; stopRun(); closePlayer();
+    show('ytmenu'); ytStatus.innerHTML = ''; ytStatus.textContent = msg; refreshYtButtons(); ytStatus.textContent = msg; draw(-99);
+  }
+  function closePlayer() {
+    if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} ytPlayer = null; }
+    $('#ytbox').hidden = true; $('#ytbox').innerHTML = '';
+  }
+  async function openPlayer(id) {
+    try { await loadYT(); }
+    catch (e) {
+      ytStatus.innerHTML = '여기서는 유튜브를 불러올 수 없어요. <a href="' + PAGES_URL + '" target="_blank" rel="noopener">GitHub Pages 주소</a>에서 열어 주세요.';
+      throw e;
+    }
+    if (ytPlayer && ytId === id) return ytPlayer;
+    closePlayer();
+    const box = $('#ytbox'); box.hidden = false; box.innerHTML = '<div id="ytplayer"></div>';
+    ytId = id;
+    return new Promise((res, rej) => {
+      const pl = new YT.Player('ytplayer', {
+        width: '100%', height: '100%', videoId: id,
+        playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3 },
+        events: {
+          onReady: () => { ytPlayer = pl; res(pl); },
+          onError: (e) => { const msg = YT_ERR[e.data] || '영상을 재생하지 못했어요.'; if (!ytPlayer) { closePlayer(); rej(new Error(msg)); } else ytFail(msg); },
+          onStateChange: (e) => { if (e.data === 0) ytEnded = true; },
+        },
+      });
+    });
+  }
+  function ytClock() {
+    const p = ytPlayer; if (!p || !p.getCurrentTime) return 0;
+    const ct = p.getCurrentTime(), now = performance.now();
+    if (ct !== ytLast) { ytLast = ct; ytPerf = now; }
+    return p.getPlayerState() === 1 ? ytLast + (now - ytPerf) / 1000 : ytLast;
+  }
+  function startVideo() { ytEnded = false; ytLast = 0; ytPerf = performance.now(); ytPlayer.seekTo(0, true); ytPlayer.playVideo(); }
+
+  async function beginRecording() {
+    const id = parseId($('#yt-url').value);
+    if (!id) { ytStatus.textContent = '유튜브 링크를 확인해 주세요. 예: https://www.youtube.com/watch?v=...'; return; }
+    ytStatus.textContent = '영상을 불러오는 중…';
+    try { await openPlayer(id); } catch (e) { if (e.message !== 'blocked') ytStatus.textContent = e.message; return; }
+    lastRun = { yt: true };
+    rec = []; recording = true; bursts = []; judgeText = null; stats = null; updateHud();
+    show(null); $('#ytbox').hidden = false;
+    startVideo();
+    requestAnimationFrame(recLoop);
+  }
+  function recLoop() {
+    if (!recording) return;
+    draw(ytClock());
+    if (ytEnded) { endRecording(); return; }
+    requestAnimationFrame(recLoop);
+  }
+  function endRecording() {
+    recording = false;
+    if (ytPlayer) { try { ytPlayer.pauseVideo(); } catch (e) {} }
+    $('#ytbox').hidden = true;
+    show('ytmenu'); draw(-99);
+    if (rec.length >= 4) {
+      try { localStorage.setItem(chartKey(ytId), JSON.stringify(rec)); } catch (e) {}
+      refreshYtButtons();
+      ytStatus.textContent = '노트 ' + rec.length + '개를 기록했어요. 플레이를 눌러 보세요.';
+      if ($('#yt-play').disabled) ytStatus.textContent += ' (이 브라우저에는 저장이 안 돼서 이번 한 번만 쓸 수 있어요)';
+      if ($('#yt-play').disabled) { tempChart = { id: ytId, notes: rec.slice() }; $('#yt-play').disabled = false; }
+    } else {
+      ytStatus.textContent = '기록된 노트가 너무 적어요. 노래를 들으며 A S K L을 눌러 다시 기록해 주세요.';
+    }
+  }
+  let tempChart = null;
+  async function playYt() {
+    const id = parseId($('#yt-url').value);
+    const chart = loadChart(id) || (tempChart && tempChart.id === id ? tempChart.notes : null);
+    if (!id || !chart) return;
+    ytStatus.textContent = '영상을 불러오는 중…';
+    try { await openPlayer(id); } catch (e) { if (e.message !== 'blocked') ytStatus.textContent = e.message; return; }
+    ytStatus.textContent = '';
+    const diff = getDiff();
+    $('#ytbox').hidden = false;
+    startRun({ yt: true, name: '유튜브 영상 (' + id + ')', key: 'yt:' + id + ':' + diff, diff,
+      duration: Math.max(ytPlayer.getDuration() || 0, chart[chart.length - 1].t + 1),
+      clock: ytClock,
+      play: () => { startVideo(); return chart; } });
+  }
+  $('#yt-open').addEventListener('click', () => { show('ytmenu'); refreshYtButtons(); });
+  $('#yt-back').addEventListener('click', () => { closePlayer(); lastRun = null; show('menu'); });
+  $('#yt-url').addEventListener('input', refreshYtButtons);
+  $('#yt-rec').addEventListener('click', beginRecording);
+  $('#yt-play').addEventListener('click', playYt);
 
   resize();
 })();
