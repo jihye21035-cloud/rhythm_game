@@ -46,6 +46,12 @@
   .hud .label { font-size: 11px; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
   .hud .num { font-family: var(--mono); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
   .hud .right { text-align: right; }
+  .quit {
+    font: inherit; font-size: 13px; font-weight: 500; color: var(--text); cursor: pointer;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
+  }
+  .quit:hover { border-color: var(--muted); }
+  .quit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .stage {
     position: relative; flex: 1; min-height: 0;
     width: 100%; max-width: 520px; margin: 0 auto;
@@ -99,6 +105,7 @@
 
 <div class="hud">
   <div><div class="label">Score</div><div class="num" id="score">0</div></div>
+  <button class="quit" id="quit" hidden>나가기</button>
   <div class="right"><div class="label">Combo</div><div class="num" id="combo">0</div></div>
 </div>
 
@@ -124,7 +131,7 @@
       <input class="fileinput" type="file" id="song-file" accept="audio/*">
       <label class="btn ghost" for="song-file">내 노래 불러오기</label>
       <div class="status" id="status" role="status"></div>
-      <p class="small">불러온 노래는 이 브라우저 안에서만 분석해서 노트를 만들어요. 파일은 어디에도 올라가지 않아요. 게임 중 Esc를 누르면 메뉴로 돌아와요.</p>
+      <p class="small">불러온 노래는 이 브라우저 안에서만 분석해서 노트를 만들어요. 파일은 어디에도 올라가지 않아요. 게임 중에는 위의 나가기 버튼이나 Esc로 메뉴로 돌아올 수 있어요.</p>
     </div>
   </div>
 
@@ -318,6 +325,7 @@
   function show(id) {
     $('#menu').hidden = id !== 'menu';
     $('#result').hidden = id !== 'result';
+    $('#quit').hidden = id !== null;
   }
   function stopRun() {
     running = false;
@@ -537,6 +545,7 @@
     } finally { fileInput.value = ''; }
   });
   $('#retry').addEventListener('click', () => { if (lastRun) startRun(lastRun); });
+  $('#quit').addEventListener('click', (e) => { e.currentTarget.blur(); stopRun(); show('menu'); draw(-99); });
   $('#to-menu').addEventListener('click', () => { stopRun(); show('menu'); draw(-99); });
 
   resize();
