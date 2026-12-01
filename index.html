@@ -175,7 +175,7 @@
       actx = new (window.AudioContext || window.webkitAudioContext)();
       master = actx.createGain(); master.gain.value = 0.8; master.connect(actx.destination);
     }
-    if (actx.state === 'suspended') actx.resume();
+    if (actx.state !== 'running') actx.resume().catch(() => {});
   }
   function noise() {
     if (!noiseBuf) {
@@ -219,25 +219,31 @@
   const FORM = ['I', 'A', 'B', 'A', 'B', 'A'];
   const DEMO_DUR = FORM.length * 32 * STEP;
 
-  function playDemo(out, t0, diff) {
+  // 곡 전체를 한 번에 예약하지 않고, 0.6초 앞까지만 조금씩 예약해서 컴퓨터 부담을 줄여요.
+  function demoAudio(out, t, step) {
+    const s = step % 32, sec = FORM[Math.floor(step / 32)];
+    const bar = Math.floor(s / 8), inBar = s % 8, onBeat = inBar % 2 === 0, beat = inBar / 2;
+    if (onBeat && (beat === 0 || beat === 2)) kick(out, t);
+    if (onBeat && (beat === 1 || beat === 3)) hiss(out, t, 1500, 0.35, 0.16);
+    hiss(out, t, 7000, 0.07, 0.04);
+    tone(out, t, ROOTS[bar % 4], 'sawtooth', 0.15, STEP * 0.9, 520);
+    if (sec !== 'I') {
+      const m = (sec === 'A' ? PA : PB)[s];
+      if (m != null) tone(out, t, SCALE[m], 'square', 0.09, STEP * 1.6, 2400);
+    }
+  }
+  function demoChart(diff) {
     const chart = [];
     FORM.forEach((sec, p) => {
       for (let s = 0; s < 32; s++) {
-        const step = p * 32 + s, t = t0 + step * STEP, st = step * STEP;
-        const bar = Math.floor(s / 8), inBar = s % 8, onBeat = inBar % 2 === 0, beat = inBar / 2;
-        if (onBeat && (beat === 0 || beat === 2)) kick(out, t);
-        if (onBeat && (beat === 1 || beat === 3)) hiss(out, t, 1500, 0.35, 0.16);
-        hiss(out, t, 7000, 0.07, 0.04);
-        tone(out, t, ROOTS[bar % 4], 'sawtooth', 0.15, STEP * 0.9, 520);
+        const step = p * 32 + s, st = step * STEP;
+        const inBar = s % 8, onBeat = inBar % 2 === 0, beat = inBar / 2;
         if (sec === 'I') {
           const want = diff === 'easy' ? inBar === 0 : diff === 'normal' ? (inBar === 0 || inBar === 4) : onBeat;
           if (want) chart.push({ t: st, lane: [0, 3, 1, 2][Math.floor(step / 2) % 4] });
         } else {
           const m = (sec === 'A' ? PA : PB)[s];
-          if (m != null) {
-            tone(out, t, SCALE[m], 'square', 0.09, STEP * 1.6, 2400);
-            if (diff !== 'easy' || onBeat) chart.push({ t: st, lane: MEL_LANE[m] });
-          }
+          if (m != null && (diff !== 'easy' || onBeat)) chart.push({ t: st, lane: MEL_LANE[m] });
           if (diff === 'hard' && onBeat && (beat === 1 || beat === 3)) {
             chart.push({ t: st, lane: m != null ? (MEL_LANE[m] + 2) % 4 : 1 });
           }
@@ -245,6 +251,18 @@
       }
     });
     return chart;
+  }
+  function playDemo(out, t0, diff) {
+    const total = FORM.length * 32;
+    let next = 0;
+    const tick = () => {
+      if (runGain !== out) { clearInterval(iv); return; }
+      while (next < total && t0 + next * STEP < actx.currentTime + 0.6) { demoAudio(out, t0 + next * STEP, next); next++; }
+      if (next >= total) clearInterval(iv);
+    };
+    const iv = setInterval(tick, 100);
+    tick();
+    return demoChart(diff);
   }
 
   // ---------- 내 노래: 소리가 갑자기 커지는 순간(비트)을 찾아 노트로 ----------
@@ -328,6 +346,7 @@
     requestAnimationFrame(loop);
   }
   const songTime = () => actx.currentTime - startAt - latency;
+  const audioBlocked = () => actx && actx.state !== 'running';
 
   function judge(kind) {
     if (kind === 'miss') { stats.miss++; stats.combo = 0; }
@@ -439,6 +458,10 @@
     if (running && duration > 0) {
       g.fillStyle = C.accent; g.fillRect(0, 0, W * Math.max(0, Math.min(1, t / duration)), 3);
     }
+    if (running && audioBlocked()) {
+      g.fillStyle = C.miss; g.font = '700 15px "Noto Sans KR", sans-serif';
+      g.fillText('소리가 막혀 있어요. 화면을 한 번 눌러 주세요', W / 2, H * 0.3);
+    }
     // 카운트다운
     if (running && t < 0) {
       g.fillStyle = C.text; g.font = '400 56px "Black Han Sans", sans-serif';
@@ -461,6 +484,7 @@
 
   function loop() {
     if (!running) return;
+    if (audioBlocked()) { draw(-99); requestAnimationFrame(loop); return; }
     const t = songTime();
     for (const n of notes) {
       if (n.t - t > 0) break;
@@ -473,6 +497,7 @@
 
   // ---------- 입력 ----------
   window.addEventListener('keydown', (e) => {
+    if (actx) ensureAudio();
     const i = CODES.indexOf(e.code);
     if (i >= 0 && !e.metaKey && !e.ctrlKey) {
       if (running) e.preventDefault();
@@ -483,6 +508,7 @@
   });
   window.addEventListener('keyup', (e) => { const i = CODES.indexOf(e.code); if (i >= 0) held[i] = false; });
   cv.addEventListener('pointerdown', (e) => {
+    if (actx) ensureAudio();
     const r = cv.getBoundingClientRect();
     const i = Math.max(0, Math.min(3, Math.floor(((e.clientX - r.left) / r.width) * 4)));
     press(i);
