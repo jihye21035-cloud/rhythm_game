@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function okName(n) { return n is string && n.size() > 0 && n.size() <= 12; }
+    function okDiff(d) { return d in ['easy', 'normal', 'hard']; }
+    function okScore(d) {
+      return okName(d.name) && okDiff(d.diff)
+        && d.score is int && d.score >= 0 && d.score < 10000000
+        && d.acc is number && d.createdAt == request.time;
+    }
+
+    // 기본 곡 순위: 누구나 보고 새로 남길 수 있지만, 고치거나 지울 수는 없어요.
+    match /scores_demo/{id} {
+      allow read: if true;
+      allow create: if okScore(request.resource.data)
+        && request.resource.data.keys().hasOnly(['name', 'score', 'diff', 'acc', 'createdAt']);
+    }
+
+    // 유튜브 모드 순위
+    match /scores_yt/{id} {
+      allow read: if true;
+      allow create: if okScore(request.resource.data)
+        && request.resource.data.videoId is string && request.resource.data.videoId.size() == 11
+        && request.resource.data.title is string && request.resource.data.title.size() <= 80
+        && request.resource.data.chartId is string && okName(request.resource.data.chartBy)
+        && request.resource.data.keys().hasOnly(['name', 'score', 'diff', 'acc', 'videoId', 'title', 'chartId', 'chartBy', 'createdAt']);
+    }
+
+    // 공유된 노트 (난이도별 컬렉션)
+    match /{col}/{id} {
+      allow read: if col in ['charts_easy', 'charts_normal', 'charts_hard'];
+      allow create: if col in ['charts_easy', 'charts_normal', 'charts_hard']
+        && okName(request.resource.data.name) && okDiff(request.resource.data.diff)
+        && request.resource.data.videoId is string && request.resource.data.videoId.size() == 11
+        && request.resource.data.title is string && request.resource.data.title.size() <= 80
+        && request.resource.data.notes is string && request.resource.data.notes.size() < 100000
+        && request.resource.data.count is int && request.resource.data.count > 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly(['name', 'diff', 'videoId', 'title', 'notes', 'count', 'createdAt']);
+    }
+  }
+}

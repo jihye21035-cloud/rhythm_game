@@ -99,8 +99,6 @@
   .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
   .btn:hover { filter: brightness(1.08); }
   .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-  .fileinput { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  .fileinput:focus-visible + label { outline: 2px solid var(--text); outline-offset: 2px; }
   .small { font-size: 12px; color: var(--muted); line-height: 1.5; }
   .status { font-size: 13px; color: var(--accent); min-height: 1.2em; }
   .grade { font-family: var(--display); font-size: 96px; line-height: 1; color: var(--accent); }
@@ -109,6 +107,35 @@
   .rows dd { margin: 0; text-align: right; font-weight: 700; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  .card.wide { max-width: 480px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .tabs button { font: inherit; font-weight: 500; padding: 10px 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--panel); color: var(--accent); }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; letter-spacing: .08em; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); vertical-align: top; }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td.rank { font-family: var(--mono); font-weight: 700; color: var(--accent); width: 2em; }
+  td a { color: var(--text); }
+  .mini { font: inherit; font-size: 12px; font-weight: 500; padding: 4px 10px; margin-top: 4px; border-radius: 999px; cursor: pointer;
+    background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sub { display: block; font-size: 11px; color: var(--muted); }
+  .charts { display: flex; flex-direction: column; gap: 8px; }
+  .chart { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .chart > div { min-width: 0; }
+  .chart .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .save { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .save .line { display: flex; gap: 8px; }
+  .save .line .field { flex: 1; min-width: 0; }
+  .save .line .btn { flex: none; padding: 12px 14px; }
+  h2 { font-family: var(--display); font-weight: 400; font-size: 22px; margin: 0; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .row3 .btn { padding: 12px 6px; }
+  .notice { font-size: 13px; color: var(--text); background: var(--panel); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 6px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 </style>
 
 <div class="hud">
@@ -137,26 +164,40 @@
         <input type="radio" name="diff" id="d-hard" value="hard"><label for="d-hard">어려움</label>
       </div>
       <button class="btn" id="play-demo">기본 곡으로 시작</button>
-      <input class="fileinput" type="file" id="song-file" accept="audio/*">
-      <label class="btn ghost" for="song-file">내 노래 불러오기</label>
       <button class="btn ghost" id="yt-open">유튜브 모드</button>
-      <div class="status" id="status" role="status"></div>
-      <p class="small">불러온 노래는 이 브라우저 안에서만 분석해서 노트를 만들어요. 파일은 어디에도 올라가지 않아요. 게임 중에는 위의 나가기 버튼이나 Esc로 메뉴로 돌아올 수 있어요.</p>
+      <button class="btn ghost" id="rank-open">순위 보기</button>
+      <p class="small">게임 중에는 위의 나가기 버튼이나 Esc로 메뉴로 돌아올 수 있어요.</p>
+      <p class="small" id="local-note" hidden>지금은 순위와 노트가 이 기기에만 저장돼요.</p>
     </div>
   </div>
 
   <div class="overlay" id="ytmenu" hidden>
     <div class="card">
       <h1 style="font-size:34px">유튜브 모드</h1>
-      <p>처음 한 번은 노래를 들으며 박자에 맞춰 A S K L을 눌러 노트를 직접 기록해요. 그다음 기록한 노트로 플레이해요.</p>
+      <p>노래를 들으며 박자에 맞춰 A S K L을 눌러 노트를 직접 기록하고, 기록한 노트로 플레이해요. 다른 사람이 공유한 노트로도 할 수 있어요.</p>
+      <p class="notice">유튜브 프리미엄이 아니면 영상 앞이나 중간에 광고가 함께 나올 수 있어요. 광고가 나오는 동안에는 노트가 멈췄다가, 광고가 끝나면 다시 흘러가요.</p>
+      <div class="seg" role="radiogroup" aria-label="난이도">
+        <input type="radio" name="ydiff" id="y-easy" value="easy"><label for="y-easy">쉬움</label>
+        <input type="radio" name="ydiff" id="y-normal" value="normal" checked><label for="y-normal">보통</label>
+        <input type="radio" name="ydiff" id="y-hard" value="hard"><label for="y-hard">어려움</label>
+      </div>
       <input class="field" id="yt-url" type="url" placeholder="유튜브 링크를 붙여 넣으세요" autocomplete="off">
       <div class="row2">
         <button class="btn" id="yt-rec">노트 기록하기</button>
-        <button class="btn" id="yt-play" disabled>플레이</button>
+        <button class="btn" id="yt-play" disabled>방금 기록한 노트로</button>
       </div>
       <div class="status" id="yt-status" role="status"></div>
+      <div class="save" id="chart-save" hidden>
+        <div class="small">기록한 노트를 공유하면 다른 사람도 이 노트로 플레이할 수 있어요.</div>
+        <div class="line">
+          <input class="field" id="chart-nick" maxlength="12" placeholder="닉네임" autocomplete="nickname">
+          <button class="btn" id="chart-share">노트 공유하기</button>
+        </div>
+      </div>
+      <h2 id="charts-title">공유된 노트</h2>
+      <div class="charts" id="charts"></div>
       <button class="btn ghost" id="yt-back">처음 메뉴로</button>
-      <p class="small">기록한 노트는 이 브라우저에 저장돼요. 공식 뮤직비디오 중에는 다른 사이트에서 재생을 막아 둔 영상이 있어요. 그럴 땐 가사 영상이나 다른 업로드 영상을 골라 보세요.</p>
+      <p class="small">공식 뮤직비디오 중에는 다른 사이트에서 재생을 막아 둔 영상이 있어요. 그럴 땐 가사 영상 같은 다른 영상을 골라 보세요.</p>
     </div>
   </div>
 
@@ -171,12 +212,38 @@
         <dt>Perfect</dt><dd id="r-p">0</dd>
         <dt>Good</dt><dd id="r-g">0</dd>
         <dt>Miss</dt><dd id="r-m">0</dd>
-        <dt>최고 점수</dt><dd id="r-best">0</dd>
       </dl>
-      <div class="row2">
+      <div class="save" id="score-save">
+        <div>점수를 순위에 남길까요?</div>
+        <div class="line">
+          <input class="field" id="score-nick" maxlength="12" placeholder="닉네임" autocomplete="nickname">
+          <button class="btn" id="score-submit">남기기</button>
+        </div>
+      </div>
+      <div class="status" id="r-status" role="status"></div>
+      <div class="row3">
         <button class="btn" id="retry">다시 하기</button>
+        <button class="btn ghost" id="to-rank">순위</button>
         <button class="btn ghost" id="to-menu">메뉴로</button>
       </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="rank" hidden>
+    <div class="card wide">
+      <h1 style="font-size:34px">순위</h1>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-demo" aria-selected="true">기본 곡</button>
+        <button role="tab" id="tab-yt" aria-selected="false">유튜브 모드</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>순위</th><th>닉네임</th><th>곡</th><th class="num">점수</th></tr></thead>
+          <tbody id="rank-body"></tbody>
+        </table>
+      </div>
+      <div class="status" id="rank-status" role="status"></div>
+      <button class="btn ghost" id="rank-back">메뉴로</button>
     </div>
   </div>
 </div>
@@ -308,92 +375,42 @@
     return demoChart(diff);
   }
 
-  // ---------- 내 노래: 소리가 갑자기 커지는 순간(비트)을 찾아 노트로 ----------
-  function analyze(buf, diff) {
-    const sr = buf.sampleRate, ch = buf.numberOfChannels;
-    const a = buf.getChannelData(0), b = ch > 1 ? buf.getChannelData(1) : null;
-    const HOP = 512, WIN = 1024, frames = Math.max(0, Math.floor((buf.length - WIN) / HOP));
-    const flux = new Float32Array(frames), zcr = new Float32Array(frames);
-    let prevE = 0;
-    for (let f = 0; f < frames; f++) {
-      const o = f * HOP; let e = 0, z = 0, prev = 0, prevSign = false;
-      for (let i = 0; i < WIN; i++) {
-        const x = b ? (a[o + i] + b[o + i]) * 0.5 : a[o + i];
-        const hp = x - prev; prev = x; e += hp * hp;
-        const sign = x >= 0; if (i > 0 && sign !== prevSign) z++; prevSign = sign;
-      }
-      e = Math.sqrt(e / WIN);
-      flux[f] = Math.max(0, e - prevE); prevE = e; zcr[f] = z / WIN;
-    }
-    const W = 12;
-    const mult = { easy: 1.9, normal: 1.5, hard: 1.3 }[diff];
-    const gap = { easy: 0.42, normal: 0.26, hard: 0.17 }[diff];
-    let maxFlux = 0; for (let f = 0; f < frames; f++) maxFlux = Math.max(maxFlux, flux[f]);
-    const cands = [];
-    for (let f = 1; f < frames - 1; f++) {
-      let s = 0, c = 0;
-      for (let j = Math.max(0, f - W); j <= Math.min(frames - 1, f + W); j++) { s += flux[j]; c++; }
-      if (flux[f] <= (s / c) * mult || flux[f] < maxFlux * 0.06) continue;
-      let isMax = true;
-      for (let j = Math.max(0, f - 3); j <= Math.min(frames - 1, f + 3); j++) if (j !== f && flux[j] > flux[f]) { isMax = false; break; }
-      if (isMax) cands.push({ t: (f * HOP) / sr, s: flux[f], z: zcr[f] });
-    }
-    const picked = [];
-    for (const c of cands) {
-      if (c.t < 1 || c.t > buf.duration - 0.5) continue;
-      const last = picked[picked.length - 1];
-      if (last && c.t - last.t < gap) { if (c.s > last.s) picked[picked.length - 1] = c; }
-      else picked.push(c);
-    }
-    // 소리가 낮으면 왼쪽 줄, 높으면 오른쪽 줄
-    const zs = picked.map((p) => p.z).sort((x, y) => x - y);
-    const q = [0.25, 0.5, 0.75].map((r) => zs[Math.floor(r * (zs.length - 1))] ?? 0);
-    const chart = []; let p1 = -1, p2 = -2;
-    for (const p of picked) {
-      let lane = p.z < q[0] ? 0 : p.z < q[1] ? 1 : p.z < q[2] ? 2 : 3;
-      if (lane === p1 && lane === p2) lane = (lane + 1 + (chart.length % 3)) % 4;
-      chart.push({ t: p.t, lane }); p2 = p1; p1 = lane;
-    }
-    return chart;
-  }
-
   // ---------- 게임 상태 ----------
   let notes = [], startAt = 0, duration = 0, latency = 0, approach = 1.25, running = false;
-  let stats = null, lastRun = null, songName = '';
+  let stats = null, lastRun = null, songName = '', savedThisRun = false;
   const held = [false, false, false, false], flashAt = [0, 0, 0, 0];
   let judgeText = null, bursts = [];
   const getDiff = () => document.querySelector('input[name="diff"]:checked').value;
+  const getYDiff = () => document.querySelector('input[name="ydiff"]:checked').value;
   const DIFF_KO = { easy: '쉬움', normal: '보통', hard: '어려움' };
+  const APPROACH = { easy: 1.5, normal: 1.25, hard: 1.0 };
 
   function show(id) {
-    $('#menu').hidden = id !== 'menu';
-    $('#result').hidden = id !== 'result';
-    $('#ytmenu').hidden = id !== 'ytmenu';
+    for (const o of ['menu', 'result', 'ytmenu', 'rank']) $('#' + o).hidden = id !== o;
     $('#quit').hidden = id !== null;
   }
   function stopRun() {
     running = false;
-    if (curSrc) { try { curSrc.stop(); } catch (e) {} curSrc = null; }
     if (runGain) { runGain.disconnect(); runGain = null; }
     if (ytPlayer && ytPlayer.pauseVideo) { try { ytPlayer.pauseVideo(); } catch (e) {} }
   }
+  let clock = () => 0;
   function startRun(run) {
     ensureAudio(); stopRun();
-    lastRun = run;
+    lastRun = run; savedThisRun = false;
     runGain = actx.createGain(); runGain.connect(master);
     latency = actx.outputLatency || actx.baseLatency || 0;
     startAt = actx.currentTime + 2.0;
-    approach = { easy: 1.5, normal: 1.25, hard: 1.0 }[run.diff];
+    approach = APPROACH[run.diff];
     clock = run.clock || (() => actx.currentTime - startAt - latency);
     ytEnded = false;
     notes = run.play(runGain, startAt).map((n) => ({ t: n.t, lane: n.lane, done: false })).sort((x, y) => x.t - y.t);
     duration = run.duration; songName = run.name;
     stats = { score: 0, combo: 0, max: 0, perfect: 0, good: 0, miss: 0, total: notes.length };
     judgeText = null; bursts = [];
-    updateHud(); show(null); running = true;
+    updateHud(); show(null); $('#ytbox').hidden = !run.yt; running = true;
     requestAnimationFrame(loop);
   }
-  let clock = () => 0;
   const songTime = () => clock();
   const audioBlocked = () => actx && actx.state !== 'running' && !(lastRun && lastRun.yt);
 
@@ -415,7 +432,7 @@
     flashAt[lane] = performance.now();
     if (recording) {
       const t = ytClock();
-      if (t > 0) { rec.push({ t: Math.round(t * 1000) / 1000, lane }); bursts.push({ lane, at: performance.now() }); }
+      if (t > 0.05) { rec.push({ t: Math.round(t * 1000) / 1000, lane }); bursts.push({ lane, at: performance.now() }); }
       return;
     }
     if (!running) return;
@@ -430,26 +447,28 @@
     if (!best) return;
     best.done = true;
     judge(bd <= PERFECT ? 'perfect' : 'good');
-    bursts.push({ lane, at: performance.now(), kind: bd <= PERFECT ? 'perfect' : 'good' });
+    bursts.push({ lane, at: performance.now() });
   }
 
   function finish() {
     running = false;
+    if (ytPlayer) { try { ytPlayer.pauseVideo(); } catch (e) {} }
+    $('#ytbox').hidden = true;
     const acc = stats.total ? (stats.perfect + stats.good * 0.5) / stats.total : 0;
     const grade = acc >= 0.95 ? 'S' : acc >= 0.85 ? 'A' : acc >= 0.7 ? 'B' : acc >= 0.5 ? 'C' : 'D';
-    const key = 'best:' + lastRun.key;
-    let best = 0;
-    try { best = +localStorage.getItem(key) || 0; if (stats.score > best) { best = stats.score; localStorage.setItem(key, String(best)); } }
-    catch (e) { best = Math.max(best, stats.score); }
+    stats.acc = Math.round(acc * 1000) / 10;
     $('#r-song').textContent = songName + ' · ' + DIFF_KO[lastRun.diff];
     $('#r-grade').textContent = grade;
     $('#r-score').textContent = stats.score.toLocaleString();
-    $('#r-acc').textContent = (acc * 100).toFixed(1) + '%';
+    $('#r-acc').textContent = stats.acc.toFixed(1) + '%';
     $('#r-max').textContent = stats.max;
     $('#r-p').textContent = stats.perfect;
     $('#r-g').textContent = stats.good;
     $('#r-m').textContent = stats.miss;
-    $('#r-best').textContent = best.toLocaleString();
+    $('#score-save').hidden = false;
+    $('#score-nick').value = getNick();
+    $('#score-submit').disabled = false;
+    $('#r-status').textContent = '';
     setTimeout(() => { if (!running) stopRun(); }, 600);
     show('result');
   }
@@ -561,7 +580,9 @@
   }
 
   // ---------- 입력 ----------
+  const typing = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
   window.addEventListener('keydown', (e) => {
+    if (typing(e)) return;
     if (actx) ensureAudio();
     const i = CODES.indexOf(e.code);
     if (i >= 0 && !e.metaKey && !e.ctrlKey) {
@@ -579,59 +600,70 @@
     press(i);
   });
 
-  // ---------- 메뉴 ----------
-  $('#play-demo').addEventListener('click', () => {
-    const diff = getDiff();
-    startRun({ name: '기본 곡 「밤의 펜타토닉」', key: 'demo:' + diff, diff, duration: DEMO_DUR,
-      play: (out, t0) => playDemo(out, t0, diff) });
-  });
-  const fileInput = $('#song-file'), status = $('#status');
-  fileInput.addEventListener('click', ensureAudio);
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files[0];
-    if (!file) return;
-    ensureAudio();
-    const diff = getDiff();
-    status.textContent = '「' + file.name + '」 분석 중…';
-    try {
-      const buf = await actx.decodeAudioData(await file.arrayBuffer());
-      await new Promise((r) => setTimeout(r, 30));
-      const chart = analyze(buf, diff);
-      if (chart.length < 8) throw new Error('few');
-      status.textContent = '';
-      const name = file.name.replace(/\.[^.]+$/, '');
-      startRun({ name, key: 'file:' + name + ':' + diff, diff, duration: buf.duration,
-        play: (out, t0) => { const s = actx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(t0); curSrc = s; return chart; } });
-    } catch (e) {
-      status.textContent = e.message === 'few'
-        ? '이 곡에서는 비트를 충분히 찾지 못했어요. 리듬이 뚜렷한 다른 곡을 골라 보세요.'
-        : '이 파일은 열 수 없어요. MP3, M4A, WAV 같은 오디오 파일인지 확인해 주세요.';
-    } finally { fileInput.value = ''; }
-  });
-  $('#retry').addEventListener('click', () => { if (lastRun) startRun(lastRun); });
-  function leaveRun() { stopRun(); show(lastRun && lastRun.yt ? 'ytmenu' : 'menu'); draw(-99); }
-  $('#quit').addEventListener('click', (e) => { e.currentTarget.blur(); if (recording) endRecording(); else leaveRun(); });
-  $('#to-menu').addEventListener('click', leaveRun);
+  // ---------- 저장소: 순위와 공유 노트 ----------
+  // Firebase 설정을 넣으면 모두가 같은 순위와 노트를 봐요. 비어 있으면 이 기기에만 저장돼요.
+  const FIREBASE_CONFIG = null;
+  let fbPromise = null;
+  function fb() {
+    if (!FIREBASE_CONFIG) return Promise.resolve(null);
+    if (!fbPromise) {
+      const V = '10.12.2';
+      fbPromise = Promise.all([
+        import('https://www.gstatic.com/firebasejs/' + V + '/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/' + V + '/firebase-firestore.js'),
+      ]).then(([app, fs]) => ({ fs, db: fs.getFirestore(app.initializeApp(FIREBASE_CONFIG)) }));
+      fbPromise.catch(() => { fbPromise = null; });
+    }
+    return fbPromise;
+  }
+  const local = {
+    list(col) { try { return JSON.parse(localStorage.getItem('db:' + col) || '[]'); } catch (e) { return []; } },
+    save(col, arr) { try { localStorage.setItem('db:' + col, JSON.stringify(arr)); } catch (e) {} },
+  };
+  const Store = {
+    async add(col, data) {
+      const f = await fb();
+      if (f) {
+        const r = await f.fs.addDoc(f.fs.collection(f.db, col), { ...data, createdAt: f.fs.serverTimestamp() });
+        return r.id;
+      }
+      const arr = local.list(col), id = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      arr.push({ ...data, id, createdAt: Date.now() });
+      local.save(col, arr);
+      return id;
+    },
+    async top(col, field, n) {
+      const f = await fb();
+      if (f) {
+        const q = f.fs.query(f.fs.collection(f.db, col), f.fs.orderBy(field, 'desc'), f.fs.limit(n));
+        return (await f.fs.getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() }));
+      }
+      return local.list(col).sort((a, b) => b[field] - a[field]).slice(0, n);
+    },
+    async get(col, id) {
+      const f = await fb();
+      if (f) { const d = await f.fs.getDoc(f.fs.doc(f.db, col, id)); return d.exists() ? { id: d.id, ...d.data() } : null; }
+      return local.list(col).find((x) => x.id === id) || null;
+    },
+  };
+  $('#local-note').hidden = !!FIREBASE_CONFIG;
+  const encodeNotes = (ns) => ns.map((n) => Math.round(n.t * 1000) + ':' + n.lane).join(',');
+  const decodeNotes = (s) => (s || '').split(',').filter(Boolean).map((p) => { const [t, l] = p.split(':'); return { t: +t / 1000, lane: +l }; });
+  function getNick() { try { return localStorage.getItem('nick') || ''; } catch (e) { return ''; } }
+  function setNick(n) { try { localStorage.setItem('nick', n); } catch (e) {} }
+  const cleanNick = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, 12);
 
   // ---------- 유튜브 모드 ----------
-  // 유튜브 공식 플레이어를 넣어 재생해요. 소리를 분석할 수는 없어서, 처음 한 번은 직접 눌러서 노트를 기록해요.
+  // 유튜브 공식 플레이어로 재생해요. 소리를 분석할 수는 없어서, 노트는 사람이 직접 눌러서 기록해요.
   const PAGES_URL = 'https://jihye21035-cloud.github.io/rhythm_game/';
-  let ytApi = null, ytPlayer = null, ytId = '', ytEnded = false, ytLast = 0, ytPerf = 0;
-  let recording = false, rec = [];
+  let ytApi = null, ytPlayer = null, ytId = '', ytEnded = false, ytLast = 0, ytPerf = 0, ytSeekGuard = false;
+  let recording = false, rec = [], lastRec = null;
   const ytStatus = $('#yt-status');
-  const chartKey = (id) => 'ytchart:' + id;
-  function loadChart(id) { try { return JSON.parse(localStorage.getItem(chartKey(id)) || 'null'); } catch (e) { return null; } }
   function parseId(u) {
     u = (u || '').trim();
     if (/^[\w-]{11}$/.test(u)) return u;
     const m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);
     return m ? m[1] : '';
-  }
-  function refreshYtButtons() {
-    const id = parseId($('#yt-url').value), ch = id && loadChart(id);
-    $('#yt-play').disabled = !(ch && ch.length);
-    if (ch && ch.length && !recording) ytStatus.textContent = '이 영상은 기록한 노트가 ' + ch.length + '개 있어요.';
-    else if (!recording) ytStatus.textContent = '';
   }
   function loadYT() {
     if (window.YT && window.YT.Player) return Promise.resolve();
@@ -649,18 +681,21 @@
   }
   const YT_ERR = { 2: '링크가 올바르지 않아요.', 5: '이 영상은 재생할 수 없어요.', 100: '영상을 찾을 수 없어요. 삭제되었거나 비공개일 수 있어요.',
     101: '이 영상은 다른 사이트에서 재생할 수 없게 막혀 있어요. 다른 영상을 골라 보세요.', 150: '이 영상은 다른 사이트에서 재생할 수 없게 막혀 있어요. 다른 영상을 골라 보세요.' };
-  function ytFail(msg) {
-    recording = false; stopRun(); closePlayer();
-    show('ytmenu'); ytStatus.innerHTML = ''; ytStatus.textContent = msg; refreshYtButtons(); ytStatus.textContent = msg; draw(-99);
-  }
   function closePlayer() {
     if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} ytPlayer = null; }
-    $('#ytbox').hidden = true; $('#ytbox').innerHTML = '';
+    ytId = ''; $('#ytbox').hidden = true; $('#ytbox').innerHTML = '';
+  }
+  function ytFail(msg) {
+    recording = false; stopRun(); closePlayer();
+    show('ytmenu'); ytStatus.textContent = msg; draw(-99);
   }
   async function openPlayer(id) {
     try { await loadYT(); }
     catch (e) {
-      ytStatus.innerHTML = '여기서는 유튜브를 불러올 수 없어요. <a href="' + PAGES_URL + '" target="_blank" rel="noopener">GitHub Pages 주소</a>에서 열어 주세요.';
+      ytStatus.textContent = '';
+      ytStatus.append('여기서는 유튜브를 불러올 수 없어요. ');
+      const a = document.createElement('a'); a.href = PAGES_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'GitHub Pages 주소';
+      ytStatus.append(a, '에서 열어 주세요.');
       throw e;
     }
     if (ytPlayer && ytId === id) return ytPlayer;
@@ -679,21 +714,31 @@
       });
     });
   }
+  // 영상의 현재 시간. 플레이어가 알려 주는 시간 사이를 부드럽게 이어 주되,
+  // 광고 중처럼 시간이 멈춰 있으면 0.3초 넘게 앞서 나가지 않아요.
   function ytClock() {
     const p = ytPlayer; if (!p || !p.getCurrentTime) return 0;
-    const ct = p.getCurrentTime(), now = performance.now();
+    const ct = p.getCurrentTime() || 0, now = performance.now();
+    if (ytSeekGuard) { if (ct < 1.5) ytSeekGuard = false; else return 0; }
     if (ct !== ytLast) { ytLast = ct; ytPerf = now; }
-    return p.getPlayerState() === 1 ? ytLast + (now - ytPerf) / 1000 : ytLast;
+    return p.getPlayerState() === 1 ? ytLast + Math.min(now - ytPerf, 300) / 1000 : ytLast;
   }
-  function startVideo() { ytEnded = false; ytLast = 0; ytPerf = performance.now(); ytPlayer.seekTo(0, true); ytPlayer.playVideo(); }
+  function startVideo() {
+    ytEnded = false; ytLast = 0; ytPerf = performance.now(); ytSeekGuard = true;
+    ytPlayer.seekTo(0, true); ytPlayer.playVideo();
+  }
+  const videoTitle = () => { try { return (ytPlayer.getVideoData().title || '').slice(0, 80); } catch (e) { return ''; } };
 
   async function beginRecording() {
     const id = parseId($('#yt-url').value);
     if (!id) { ytStatus.textContent = '유튜브 링크를 확인해 주세요. 예: https://www.youtube.com/watch?v=...'; return; }
+    ensureAudio();
     ytStatus.textContent = '영상을 불러오는 중…';
     try { await openPlayer(id); } catch (e) { if (e.message !== 'blocked') ytStatus.textContent = e.message; return; }
+    ytStatus.textContent = '';
     lastRun = { yt: true };
     rec = []; recording = true; bursts = []; judgeText = null; stats = null; updateHud();
+    approach = APPROACH[getYDiff()];
     show(null); $('#ytbox').hidden = false;
     startVideo();
     requestAnimationFrame(recLoop);
@@ -710,35 +755,167 @@
     $('#ytbox').hidden = true;
     show('ytmenu'); draw(-99);
     if (rec.length >= 4) {
-      try { localStorage.setItem(chartKey(ytId), JSON.stringify(rec)); } catch (e) {}
-      refreshYtButtons();
-      ytStatus.textContent = '노트 ' + rec.length + '개를 기록했어요. 플레이를 눌러 보세요.';
-      if ($('#yt-play').disabled) ytStatus.textContent += ' (이 브라우저에는 저장이 안 돼서 이번 한 번만 쓸 수 있어요)';
-      if ($('#yt-play').disabled) { tempChart = { id: ytId, notes: rec.slice() }; $('#yt-play').disabled = false; }
+      lastRec = { videoId: ytId, title: videoTitle(), diff: getYDiff(), notes: rec.slice(), chartId: null };
+      $('#yt-play').disabled = false;
+      $('#chart-save').hidden = false; $('#chart-share').disabled = false;
+      $('#chart-nick').value = getNick();
+      ytStatus.textContent = '노트 ' + rec.length + '개를 기록했어요. 플레이해 보거나 공유해 보세요.';
     } else {
       ytStatus.textContent = '기록된 노트가 너무 적어요. 노래를 들으며 A S K L을 눌러 다시 기록해 주세요.';
     }
   }
-  let tempChart = null;
-  async function playYt() {
-    const id = parseId($('#yt-url').value);
-    const chart = loadChart(id) || (tempChart && tempChart.id === id ? tempChart.notes : null);
-    if (!id || !chart) return;
-    ytStatus.textContent = '영상을 불러오는 중…';
-    try { await openPlayer(id); } catch (e) { if (e.message !== 'blocked') ytStatus.textContent = e.message; return; }
-    ytStatus.textContent = '';
-    const diff = getDiff();
-    $('#ytbox').hidden = false;
-    startRun({ yt: true, name: '유튜브 영상 (' + id + ')', key: 'yt:' + id + ':' + diff, diff,
-      duration: Math.max(ytPlayer.getDuration() || 0, chart[chart.length - 1].t + 1),
-      clock: ytClock,
-      play: () => { startVideo(); return chart; } });
+  async function shareChart(chart, nick) {
+    if (chart.chartId) return chart.chartId;
+    chart.chartId = await Store.add('charts_' + chart.diff, {
+      name: nick, videoId: chart.videoId, title: chart.title || '', diff: chart.diff,
+      notes: encodeNotes(chart.notes), count: chart.notes.length,
+    });
+    return chart.chartId;
   }
-  $('#yt-open').addEventListener('click', () => { show('ytmenu'); refreshYtButtons(); });
+  async function playChart(chart) {
+    ensureAudio();
+    ytStatus.textContent = '영상을 불러오는 중…';
+    try { await openPlayer(chart.videoId); } catch (e) { if (e.message !== 'blocked') ytStatus.textContent = e.message; return; }
+    ytStatus.textContent = '';
+    if (!chart.title) chart.title = videoTitle();
+    const ns = chart.notes;
+    startRun({ yt: true, chart, name: chart.title || '유튜브 영상', diff: chart.diff,
+      duration: Math.max(ytPlayer.getDuration() || 0, ns[ns.length - 1].t + 1),
+      clock: ytClock,
+      play: () => { startVideo(); return ns; } });
+  }
+  async function loadCharts() {
+    const box = $('#charts'), d = getYDiff();
+    $('#charts-title').textContent = '공유된 노트 · ' + DIFF_KO[d];
+    box.textContent = '';
+    let list = [];
+    try { list = await Store.top('charts_' + d, 'createdAt', 10); }
+    catch (e) { box.innerHTML = '<div class="empty">공유된 노트를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+    if (d !== getYDiff()) return;
+    if (!list.length) { box.innerHTML = '<div class="empty">아직 공유된 노트가 없어요. 첫 번째로 기록해 보세요.</div>'; return; }
+    for (const c of list) {
+      const row = document.createElement('div'); row.className = 'chart';
+      const info = document.createElement('div');
+      const t = document.createElement('div'); t.className = 'title'; t.textContent = c.title || ('유튜브 ' + c.videoId);
+      const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = c.name + ' · 노트 ' + c.count + '개';
+      info.append(t, sub);
+      const b = document.createElement('button'); b.className = 'mini'; b.textContent = '플레이';
+      b.addEventListener('click', () => playChart({ chartId: c.id, by: c.name, videoId: c.videoId, title: c.title, diff: c.diff || d, notes: decodeNotes(c.notes) }));
+      row.append(info, b); box.append(row);
+    }
+  }
+
+  // ---------- 순위 ----------
+  let rankTab = 'demo';
+  async function loadRank(tab) {
+    rankTab = tab;
+    $('#tab-demo').setAttribute('aria-selected', tab === 'demo');
+    $('#tab-yt').setAttribute('aria-selected', tab === 'yt');
+    const body = $('#rank-body'), st = $('#rank-status');
+    body.textContent = ''; st.textContent = '불러오는 중…';
+    let list = [];
+    try { list = await Store.top('scores_' + tab, 'score', 10); }
+    catch (e) { st.textContent = '순위를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; return; }
+    if (tab !== rankTab) return;
+    st.textContent = list.length ? '' : '아직 기록이 없어요. 첫 번째 주인공이 되어 보세요.';
+    list.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      const td = (cls, txt) => { const c = document.createElement('td'); if (cls) c.className = cls; if (txt != null) c.textContent = txt; tr.append(c); return c; };
+      td('rank', i + 1);
+      td('', r.name);
+      const song = td('', null);
+      if (tab === 'demo') song.textContent = '기본 곡 · ' + DIFF_KO[r.diff];
+      else {
+        const a = document.createElement('a'); a.href = 'https://www.youtube.com/watch?v=' + r.videoId; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = r.title || ('유튜브 ' + r.videoId);
+        const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = DIFF_KO[r.diff] + (r.chartBy ? ' · 노트: ' + r.chartBy : '');
+        song.append(a, sub);
+        if (r.chartId) {
+          const b = document.createElement('button'); b.className = 'mini'; b.textContent = '이 노트로 플레이';
+          b.addEventListener('click', async () => {
+            b.disabled = true;
+            try {
+              const c = await Store.get('charts_' + r.diff, r.chartId);
+              if (!c) { st.textContent = '이 노트를 찾을 수 없어요.'; return; }
+              show('ytmenu');
+              playChart({ chartId: c.id, by: c.name, videoId: c.videoId, title: c.title, diff: c.diff || r.diff, notes: decodeNotes(c.notes) });
+            } catch (e) { st.textContent = '노트를 불러오지 못했어요.'; }
+            finally { b.disabled = false; }
+          });
+          song.append(b);
+        }
+      }
+      td('num', Number(r.score).toLocaleString());
+      body.append(tr);
+    });
+  }
+
+  async function submitScore() {
+    const nick = cleanNick($('#score-nick').value), st = $('#r-status');
+    if (!nick) { st.textContent = '닉네임을 입력해 주세요.'; return; }
+    if (savedThisRun) return;
+    setNick(nick); $('#score-submit').disabled = true; st.textContent = '저장하는 중…';
+    try {
+      const data = { name: nick, score: stats.score, diff: lastRun.diff, acc: stats.acc };
+      let tab = 'demo';
+      if (lastRun.yt) {
+        tab = 'yt';
+        const ch = lastRun.chart;
+        const chartId = await shareChart(ch, ch.by || nick);
+        Object.assign(data, { videoId: ch.videoId, title: ch.title || '', chartId, chartBy: ch.by || nick });
+      }
+      const id = await Store.add('scores_' + tab, data);
+      savedThisRun = true;
+      const top = await Store.top('scores_' + tab, 'score', 10);
+      const rank = top.findIndex((r) => r.id === id);
+      st.textContent = rank >= 0 ? (rank + 1) + '위에 올랐어요!' : '저장했어요. 아쉽게도 10위 안에는 들지 못했어요.';
+      $('#score-save').hidden = true;
+    } catch (e) {
+      st.textContent = '저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+      $('#score-submit').disabled = false;
+    }
+  }
+
+  // ---------- 메뉴 ----------
+  function leaveRun() {
+    stopRun(); $('#ytbox').hidden = true;
+    if (lastRun && lastRun.yt) { show('ytmenu'); loadCharts(); } else show('menu');
+    draw(-99);
+  }
+  $('#play-demo').addEventListener('click', () => {
+    const diff = getDiff();
+    startRun({ name: '기본 곡 「밤의 펜타토닉」', diff, duration: DEMO_DUR, play: (out, t0) => playDemo(out, t0, diff) });
+  });
+  $('#quit').addEventListener('click', (e) => { e.currentTarget.blur(); if (recording) endRecording(); else leaveRun(); });
+  $('#retry').addEventListener('click', () => { if (!lastRun) return; if (lastRun.yt) playChart(lastRun.chart); else startRun(lastRun); });
+  $('#to-menu').addEventListener('click', leaveRun);
+  $('#to-rank').addEventListener('click', () => { show('rank'); loadRank(lastRun && lastRun.yt ? 'yt' : 'demo'); });
+  $('#score-submit').addEventListener('click', submitScore);
+  $('#score-nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitScore(); });
+  $('#rank-open').addEventListener('click', () => { show('rank'); loadRank(rankTab); });
+  $('#tab-demo').addEventListener('click', () => loadRank('demo'));
+  $('#tab-yt').addEventListener('click', () => loadRank('yt'));
+  $('#rank-back').addEventListener('click', () => { closePlayer(); lastRun = null; show('menu'); });
+  $('#yt-open').addEventListener('click', () => { show('ytmenu'); loadCharts(); });
   $('#yt-back').addEventListener('click', () => { closePlayer(); lastRun = null; show('menu'); });
-  $('#yt-url').addEventListener('input', refreshYtButtons);
+  document.querySelectorAll('input[name="ydiff"]').forEach((r) => r.addEventListener('change', () => {
+    if (lastRec && !lastRec.chartId) lastRec.diff = getYDiff();
+    loadCharts();
+  }));
   $('#yt-rec').addEventListener('click', beginRecording);
-  $('#yt-play').addEventListener('click', playYt);
+  $('#yt-play').addEventListener('click', () => { if (lastRec) playChart(lastRec); });
+  $('#chart-share').addEventListener('click', async () => {
+    const nick = cleanNick($('#chart-nick').value);
+    if (!nick || !lastRec) { ytStatus.textContent = '닉네임을 입력해 주세요.'; return; }
+    setNick(nick); $('#chart-share').disabled = true;
+    try {
+      lastRec.by = nick;
+      await shareChart(lastRec, nick);
+      ytStatus.textContent = '노트를 공유했어요. ' + DIFF_KO[lastRec.diff] + ' 목록에서 볼 수 있어요.';
+      $('#chart-save').hidden = true;
+      loadCharts();
+    } catch (e) { ytStatus.textContent = '공유하지 못했어요. 다시 눌러 주세요.'; $('#chart-share').disabled = false; }
+  });
 
   resize();
 })();
