@@ -203,6 +203,7 @@
         </div>
       </div>
       <h2 id="charts-title">공유된 노트</h2>
+      <p class="small">공유된 노트는 난이도별로 가장 최근 10개까지 보여요. 새 노트가 공유되면 가장 오래된 노트부터 목록에서 빠져요.</p>
       <div class="charts" id="charts"></div>
       <button class="btn ghost" id="yt-back">처음 메뉴로</button>
       <p class="small">공식 뮤직비디오 중에는 다른 사이트에서 재생을 막아 둔 영상이 있어요. 그럴 땐 가사 영상 같은 다른 영상을 골라 보세요.</p>
@@ -223,6 +224,7 @@
       </dl>
       <div class="save" id="score-save">
         <div>점수를 순위에 남길까요?</div>
+        <div class="small">순위는 기본 곡과 유튜브 모드 각각 점수가 높은 10명까지 보여요.</div>
         <div class="line">
           <input class="field" id="score-nick" maxlength="12" placeholder="닉네임" autocomplete="nickname">
           <button class="btn" id="score-submit">남기기</button>
@@ -240,6 +242,7 @@
   <div class="overlay" id="rank" hidden>
     <div class="card wide">
       <h1 style="font-size:34px">순위</h1>
+      <p class="small">기본 곡과 유튜브 모드 각각 점수가 높은 10명까지 보여요. 10위보다 높은 점수가 나오면 순위가 바로 바뀌어요.</p>
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-demo" aria-selected="true">기본 곡</button>
         <button role="tab" id="tab-yt" aria-selected="false">유튜브 모드</button>
