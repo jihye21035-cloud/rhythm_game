@@ -602,7 +602,14 @@
 
   // ---------- 저장소: 순위와 공유 노트 ----------
   // Firebase 설정을 넣으면 모두가 같은 순위와 노트를 봐요. 비어 있으면 이 기기에만 저장돼요.
-  const FIREBASE_CONFIG = null;
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyB4IrTyhMYP-2RZAS0hPWd4vxBBc5mTtqk',
+    authDomain: 'rhythm-game-758e5.firebaseapp.com',
+    projectId: 'rhythm-game-758e5',
+    storageBucket: 'rhythm-game-758e5.firebasestorage.app',
+    messagingSenderId: '443274673520',
+    appId: '1:443274673520:web:80b1d47355cbe42ba963b5',
+  };
   let fbPromise = null;
   function fb() {
     if (!FIREBASE_CONFIG) return Promise.resolve(null);
